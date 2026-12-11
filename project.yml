@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
+  xcodeVersion: "16.0"
 
 targets:
   DhabHunt:
@@ -11,6 +12,11 @@ targets:
     platform: iOS
     sources:
       - path: DhabHunt
+    preBuildScripts:
+      - name: Remove icon base64 source
+        script: |
+          echo "::notice::DhabHunt prebuild script ran"
+          rm -f "$SRCROOT/DhabHunt/Assets.xcassets/AppIcon.appiconset/icon-1024.png.b64"
     info:
       path: DhabHunt/Info.plist
       properties:
