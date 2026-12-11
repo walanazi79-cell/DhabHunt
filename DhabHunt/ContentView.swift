@@ -132,6 +132,47 @@ struct MinimapView: View {
     }
 }
 
+/// Button that reports press-and-hold, for driving controls.
+struct HoldButton: View {
+    let icon: String
+    let label: String
+    let color: Color
+    let size: CGFloat
+    let onPress: (Bool) -> Void
+    @State private var pressed = false
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.34, weight: .bold))
+            if !label.isEmpty {
+                Text(label)
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+            }
+        }
+        .foregroundColor(.white)
+        .frame(width: size, height: size)
+        .background(color.opacity(pressed ? 1 : 0.82))
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2.5))
+        .shadow(radius: 5)
+        .scaleEffect(pressed ? 0.94 : 1)
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !pressed {
+                        pressed = true
+                        onPress(true)
+                    }
+                }
+                .onEnded { _ in
+                    pressed = false
+                    onPress(false)
+                }
+        )
+    }
+}
+
 struct ContentView: View {
     @StateObject private var controller = GameController()
     @State private var lastCameraDrag = CGSize.zero
@@ -144,11 +185,48 @@ struct ContentView: View {
 
             VStack {
                 hudBar
+                if controller.phase == .playing && !controller.missionTitle.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "flag.fill")
+                            .foregroundColor(.yellow)
+                        Text(controller.missionTitle)
+                            .font(.system(size: 15, weight: .heavy, design: .rounded))
+                            .lineLimit(1)
+                            .fixedSize()
+                        Text(controller.missionProgress)
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundColor(.yellow)
+                            .lineLimit(1)
+                            .fixedSize()
+                        if controller.wantedStars > 0 {
+                            Text(String(repeating: "★", count: controller.wantedStars))
+                                .font(.system(size: 15, weight: .heavy))
+                                .foregroundColor(.red)
+                        }
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Color.black.opacity(0.45))
+                    .clipShape(Capsule())
+                }
                 HStack(alignment: .top) {
                     if controller.phase == .playing {
                         MinimapView(controller: controller)
+                            .scaleEffect(0.82)
+                            .frame(width: 98, height: 98)
                     }
                     Spacer()
+                    if controller.phase == .playing {
+                        VStack(alignment: .leading, spacing: 7) {
+                            chip(icon: "wrench.and.screwdriver.fill",
+                                 text: controller.weaponName + (controller.ammoText.isEmpty ? "" : "  " + controller.ammoText))
+                            if controller.inVehicle {
+                                chip(icon: "gauge.with.needle.fill", text: "\(controller.speedKmh) كم/س")
+                                chip(icon: "fuelpump.fill", text: "بنزين \(controller.fuelPercent)٪")
+                            }
+                        }
+                    }
                 }
                 Spacer()
                 if controller.phase == .playing {
@@ -248,35 +326,99 @@ struct ContentView: View {
     }
 
     private var controlsBar: some View {
+        Group {
+            if controller.inVehicle {
+                drivingControls
+            } else {
+                onFootControls
+            }
+        }
+        .padding(.bottom, 2)
+    }
+
+    private var onFootControls: some View {
         HStack(alignment: .bottom) {
             JoystickView(controller: controller)
             Spacer()
-            VStack(spacing: 14) {
-                Button(action: { controller.setSprinting(!controller.isSprinting) }) {
+            if !controller.nearVehicleName.isEmpty {
+                Button(action: { controller.toggleVehicle() }) {
                     VStack(spacing: 1) {
-                        Image(systemName: "figure.run")
-                            .font(.system(size: 24, weight: .bold))
-                        Text("ركض")
+                        Image(systemName: "car.fill")
+                            .font(.system(size: 26, weight: .bold))
+                        Text("اركب")
                             .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        Text(controller.nearVehicleName)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                     .foregroundColor(.white)
-                    .frame(width: 72, height: 72)
-                    .background(controller.isSprinting
-                                ? Color.green.opacity(0.92)
-                                : Color.black.opacity(0.42))
+                    .frame(width: 84, height: 84)
+                    .background(Color.blue.opacity(0.9))
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2.5))
+                    .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 2.5))
                     .shadow(radius: 5)
+                }
+                Spacer()
+            }
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Button(action: { controller.setSprinting(!controller.isSprinting) }) {
+                        VStack(spacing: 1) {
+                            Image(systemName: "figure.run")
+                                .font(.system(size: 22, weight: .bold))
+                            Text("ركض")
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        }
+                        .foregroundColor(.white)
+                        .frame(width: 66, height: 66)
+                        .background(controller.isSprinting
+                                    ? Color.green.opacity(0.92)
+                                    : Color.black.opacity(0.42))
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2.5))
+                        .shadow(radius: 5)
+                    }
+                    Button(action: { controller.cycleWeapon() }) {
+                        VStack(spacing: 1) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 22, weight: .bold))
+                            Text("سلاح")
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        }
+                        .foregroundColor(.white)
+                        .frame(width: 66, height: 66)
+                        .background(Color.black.opacity(0.42))
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2.5))
+                        .shadow(radius: 5)
+                    }
+                    if controller.weaponName != "شبكة" {
+                        Button(action: { controller.reloadWeapon() }) {
+                            VStack(spacing: 1) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 22, weight: .bold))
+                                Text("تعبئة")
+                                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            }
+                            .foregroundColor(.white)
+                            .frame(width: 66, height: 66)
+                            .background(Color.black.opacity(0.42))
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2.5))
+                            .shadow(radius: 5)
+                        }
+                    }
                 }
                 Button(action: { controller.attemptCatch() }) {
                     VStack(spacing: 2) {
                         Image(systemName: "scope")
-                            .font(.system(size: 32, weight: .bold))
-                        Text("صيد")
-                            .font(.system(size: 18, weight: .heavy, design: .rounded))
+                            .font(.system(size: 30, weight: .bold))
+                        Text(controller.weaponName == "شبكة" ? "صيد" : "إطلاق")
+                            .font(.system(size: 17, weight: .heavy, design: .rounded))
                     }
                     .foregroundColor(.white)
-                    .frame(width: 100, height: 100)
+                    .frame(width: 92, height: 92)
                     .background(Color.orange.opacity(0.94))
                     .clipShape(Circle())
                     .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 3))
@@ -284,7 +426,48 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(.bottom, 6)
+    }
+
+    private var drivingControls: some View {
+        HStack(alignment: .bottom) {
+            // Pedals (screen-right cluster in landscape).
+            HStack(alignment: .bottom, spacing: 14) {
+                HoldButton(icon: "hand.raised.fill", label: "يد", color: .purple, size: 72) { pressed in
+                    controller.handbrakePressed = pressed
+                }
+                HoldButton(icon: "arrow.down.to.line", label: "فرامل", color: .red, size: 84) { pressed in
+                    controller.brakePressed = pressed
+                }
+                HoldButton(icon: "arrow.up.to.line", label: "بنزين", color: .green, size: 96) { pressed in
+                    controller.gasPressed = pressed
+                }
+            }
+            Button(action: { controller.toggleVehicle() }) {
+                VStack(spacing: 1) {
+                    Image(systemName: "figure.walk")
+                        .font(.system(size: 24, weight: .bold))
+                    Text("انزل")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                }
+                .foregroundColor(.white)
+                .frame(width: 76, height: 76)
+                .background(Color.blue.opacity(0.9))
+                .clipShape(Circle())
+                .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 2.5))
+                .shadow(radius: 5)
+            }
+            Spacer()
+            // Steering (screen-left (last in RTL row) cluster in landscape).
+            HStack(spacing: 14) {
+                HoldButton(icon: "chevron.left", label: "", color: .black, size: 78) { pressed in
+                    controller.steerLeftPressed = pressed
+                }
+                HoldButton(icon: "chevron.right", label: "", color: .black, size: 78) { pressed in
+                    controller.steerRightPressed = pressed
+                }
+            }
+            Spacer()
+        }
     }
 
     // MARK: Overlays
@@ -393,6 +576,8 @@ struct ContentView: View {
                 Label("اسحب الشاشة لتدوير الكاميرا حولك", systemImage: "rotate.3d")
                 Label("الخريطة المصغرة تدلك على الضبان والمناطق", systemImage: "map.fill")
                 Label("قرّب من الضب واضغط زر الصيد، بدون مؤقّت", systemImage: "scope")
+                Label("اركب السيارات بالقرية وقدها، وبدّل بين الشبكة والبندقية", systemImage: "car.fill")
+                Label("أنجز مهمات الصيد والتوصيل والمطلوبين واكسب عملات", systemImage: "flag.fill")
             }
             .font(.system(size: 15, weight: .semibold, design: .rounded))
             .foregroundColor(.white.opacity(0.92))
