@@ -22,6 +22,11 @@ extension GameController {
         buildScatter()
         buildBurrows()
         buildPlayer()
+        buildWeapons()
+        buildVehicles()
+        buildWantedTargets()
+        buildPolice()
+        buildMissionBeacon()
         buildMarker()
     }
 
@@ -94,6 +99,7 @@ extension GameController {
         ambient.light?.intensity = 450
         ambient.light?.color = UIColor(red: 0.75, green: 0.85, blue: 1.0, alpha: 1)
         scene.rootNode.addChildNode(ambient)
+        ambientNode = ambient
 
         // Visible sun disc far away in the sky.
         let discMaterial = SCNMaterial()
@@ -932,5 +938,301 @@ extension GameController {
         }
 
         return (root, legs, tail)
+    }
+}
+
+extension GameController {
+
+    // MARK: - Weapons (attached to the player, toggled by selection)
+
+    func buildWeapons() {
+        // Rifle.
+        let rifle = SCNNode()
+        rifle.position = SCNVector3(0.42, 1.62, 0.55)
+        let rifleBody = makeNode(geometry: SCNBox(width: 0.13, height: 0.22, length: 1.25, chamferRadius: 0.04),
+                                 material: Palette.wood,
+                                 position: SCNVector3(0, 0, 0.25))
+        rifle.addChildNode(rifleBody)
+        let rifleBarrel = makeNode(geometry: SCNCylinder(radius: 0.035, height: 0.85),
+                                   material: Palette.black,
+                                   position: SCNVector3(0, 0.07, 1.15))
+        rifleBarrel.rotation = SCNVector4(1, 0, 0, Float.pi / 2)
+        rifle.addChildNode(rifleBarrel)
+        let rifleMag = makeNode(geometry: SCNBox(width: 0.1, height: 0.34, length: 0.2, chamferRadius: 0.03),
+                                material: Palette.black,
+                                position: SCNVector3(0, -0.24, 0.45))
+        rifleMag.rotation = SCNVector4(1, 0, 0, 0.25)
+        rifle.addChildNode(rifleMag)
+        rifle.isHidden = true
+        rifleNode = rifle
+        playerNode.addChildNode(rifle)
+
+        // Sniper rifle with scope.
+        let sniper = SCNNode()
+        sniper.position = SCNVector3(0.42, 1.66, 0.55)
+        let sniperBody = makeNode(geometry: SCNBox(width: 0.12, height: 0.2, length: 1.7, chamferRadius: 0.04),
+                                  material: Palette.black,
+                                  position: SCNVector3(0, 0, 0.45))
+        sniper.addChildNode(sniperBody)
+        let sniperBarrel = makeNode(geometry: SCNCylinder(radius: 0.03, height: 1.0),
+                                    material: Palette.black,
+                                    position: SCNVector3(0, 0.05, 1.65))
+        sniperBarrel.rotation = SCNVector4(1, 0, 0, Float.pi / 2)
+        sniper.addChildNode(sniperBarrel)
+        let scope = makeNode(geometry: SCNCylinder(radius: 0.07, height: 0.42),
+                             material: Palette.black,
+                             position: SCNVector3(0, 0.2, 0.55))
+        scope.rotation = SCNVector4(1, 0, 0, Float.pi / 2)
+        sniper.addChildNode(scope)
+        sniper.isHidden = true
+        sniperNode = sniper
+        playerNode.addChildNode(sniper)
+    }
+
+    // MARK: - Vehicles
+
+    func buildVehicles() {
+        let silver = makeMaterial(color: UIColor(red: 0.78, green: 0.8, blue: 0.84, alpha: 1),
+                                  roughness: 0.35, metalness: 0.35)
+        let blue = makeMaterial(color: UIColor(red: 0.16, green: 0.34, blue: 0.66, alpha: 1),
+                                roughness: 0.35, metalness: 0.3)
+        let white = makeMaterial(color: UIColor(red: 0.95, green: 0.95, blue: 0.94, alpha: 1),
+                                 roughness: 0.4, metalness: 0.2)
+        let sandColor = makeMaterial(color: UIColor(red: 0.8, green: 0.68, blue: 0.48, alpha: 1),
+                                     roughness: 0.45, metalness: 0.2)
+
+        // Drivable cars parked in the village (original generic designs).
+        addVehicle(kind: .sedan, name: "سيدان كبيرة", color: silver,
+                   at: SCNVector3(3.2, 0, 58), heading: Float.pi)
+        addVehicle(kind: .suv, name: "جيب دفع رباعي", color: white,
+                   at: SCNVector3(-3.4, 0, 82), heading: 0)
+        addVehicle(kind: .pickup, name: "وانيت", color: blue,
+                   at: SCNVector3(14, 0, 76), heading: Float.pi / 2)
+        addVehicle(kind: .suv, name: "جيب دفع رباعي", color: sandColor,
+                   at: SCNVector3(-88, 0, -48), heading: 0.6)
+        addVehicle(kind: .sedan, name: "سيدان كبيرة", color: blue,
+                   at: SCNVector3(3.2, 0, -38), heading: Float.pi)
+
+        // Simple traffic driving the north-south road.
+        let trafficA = addVehicle(kind: .sedan, name: "سيارة عابرة", color: white,
+                                  at: SCNVector3(2.1, 0, -120), heading: 0)
+        trafficA.isTraffic = true
+        trafficA.trafficLane = 2.1
+        trafficA.trafficDirection = 1
+        trafficA.speed = 13
+        let trafficB = addVehicle(kind: .suv, name: "سيارة عابرة", color: sandColor,
+                                  at: SCNVector3(-2.1, 0, 140), heading: Float.pi)
+        trafficB.isTraffic = true
+        trafficB.trafficLane = -2.1
+        trafficB.trafficDirection = -1
+        trafficB.speed = 12
+    }
+
+    @discardableResult
+    func addVehicle(kind: VehicleKind, name: String, color: SCNMaterial,
+                    at position: SCNVector3, heading: Float) -> Vehicle {
+        let root = SCNNode()
+        root.position = position
+        root.rotation = SCNVector4(0, 1, 0, heading)
+        let body = SCNNode()
+        root.addChildNode(body)
+
+        let isSUV = kind == .suv
+        let isPickup = kind == .pickup
+        let bodyHeight: Float = isSUV ? 1.15 : 0.78
+        let bodyY: Float = isSUV ? 1.02 : 0.82
+        let length: Float = isSUV ? 5.1 : 5.5
+        let width: Float = isSUV ? 2.25 : 2.1
+
+        let lower = makeNode(geometry: SCNBox(width: CGFloat(width), height: CGFloat(bodyHeight),
+                                              length: CGFloat(length), chamferRadius: 0.22),
+                             material: color,
+                             position: SCNVector3(0, bodyY, 0))
+        body.addChildNode(lower)
+
+        if isPickup {
+            let cab = makeNode(geometry: SCNBox(width: 2.0, height: 1.05, length: 1.9, chamferRadius: 0.2),
+                               material: color,
+                               position: SCNVector3(0, 1.72, 1.15))
+            body.addChildNode(cab)
+            let bedWalls = makeNode(geometry: SCNBox(width: 2.05, height: 0.55, length: 2.5, chamferRadius: 0.08),
+                                    material: color,
+                                    position: SCNVector3(0, 1.42, -1.35))
+            body.addChildNode(bedWalls)
+        } else {
+            // Cabin with glass band. The sedan is long and low; the SUV tall.
+            let cabinLength: Float = isSUV ? 3.1 : 2.9
+            let cabinY: Float = isSUV ? 2.05 : 1.62
+            let cabin = makeNode(geometry: SCNBox(width: CGFloat(width - 0.28),
+                                                  height: isSUV ? 1.0 : 0.72,
+                                                  length: CGFloat(cabinLength), chamferRadius: 0.24),
+                                 material: Palette.windowDark,
+                                 position: SCNVector3(0, cabinY, isSUV ? -0.15 : -0.25))
+            body.addChildNode(cabin)
+            let roof = makeNode(geometry: SCNBox(width: CGFloat(width - 0.42), height: 0.14,
+                                                 length: CGFloat(cabinLength - 0.5), chamferRadius: 0.06),
+                                material: color,
+                                position: SCNVector3(0, cabinY + (isSUV ? 0.55 : 0.42),
+                                                     isSUV ? -0.15 : -0.25))
+            body.addChildNode(roof)
+        }
+
+        // Lights, grille, mirrors.
+        for dx in [Float(-0.72), Float(0.72)] {
+            let headlight = makeNode(geometry: SCNBox(width: 0.55, height: 0.22, length: 0.08, chamferRadius: 0.05),
+                                     material: Palette.lampGlow,
+                                     position: SCNVector3(dx, bodyY + 0.12, length / 2 + 0.01))
+            body.addChildNode(headlight)
+            let taillight = makeNode(geometry: SCNBox(width: 0.55, height: 0.2, length: 0.08, chamferRadius: 0.05),
+                                     material: Palette.roofRed,
+                                     position: SCNVector3(dx, bodyY + 0.14, -length / 2 - 0.01))
+            body.addChildNode(taillight)
+            let mirror = makeNode(geometry: SCNBox(width: 0.34, height: 0.22, length: 0.12, chamferRadius: 0.04),
+                                  material: color,
+                                  position: SCNVector3(dx * 1.62, isSUV ? 2.0 : 1.58, 1.15))
+            body.addChildNode(mirror)
+        }
+        let grille = makeNode(geometry: SCNBox(width: 1.15, height: 0.34, length: 0.08, chamferRadius: 0.04),
+                              material: Palette.black,
+                              position: SCNVector3(0, bodyY - 0.08, length / 2 + 0.01))
+        body.addChildNode(grille)
+
+        // Wheels on steering pivots at the front.
+        var wheels: [SCNNode] = []
+        var frontPivots: [SCNNode] = []
+        let wheelRadius: Float = isSUV ? 0.52 : 0.46
+        let wheelSpots: [(Float, Float, Bool)] = [
+            (-width / 2, length / 2 - 1.05, true), (width / 2, length / 2 - 1.05, true),
+            (-width / 2, -length / 2 + 1.05, false), (width / 2, -length / 2 + 1.05, false)
+        ]
+        for spot in wheelSpots {
+            let pivot = SCNNode()
+            pivot.position = SCNVector3(spot.0, wheelRadius, spot.1)
+            let wheel = makeNode(geometry: SCNCylinder(radius: CGFloat(wheelRadius), height: 0.36),
+                                 material: Palette.black,
+                                 position: SCNVector3(0, 0, 0))
+            wheel.rotation = SCNVector4(0, 0, 1, Float.pi / 2)
+            let hub = makeNode(geometry: SCNCylinder(radius: CGFloat(wheelRadius * 0.5), height: 0.38),
+                               material: Palette.netRing,
+                               position: SCNVector3(0, 0, 0))
+            hub.rotation = SCNVector4(0, 0, 1, Float.pi / 2)
+            let spinner = SCNNode()
+            spinner.addChildNode(wheel)
+            spinner.addChildNode(hub)
+            pivot.addChildNode(spinner)
+            root.addChildNode(pivot)
+            wheels.append(spinner)
+            if spot.2 {
+                frontPivots.append(pivot)
+            }
+        }
+
+        // Dust from the wheels while driving.
+        let dust = SCNParticleSystem()
+        dust.birthRate = 0
+        dust.particleLifeSpan = 0.9
+        dust.particleVelocity = 2.2
+        dust.particleVelocityVariation = 1.0
+        dust.spreadingAngle = 45
+        dust.particleSize = 0.55
+        dust.particleColor = UIColor(red: 0.93, green: 0.8, blue: 0.58, alpha: 0.45)
+        dust.emitterShape = SCNSphere(radius: 0.5)
+        let dustNode = SCNNode()
+        dustNode.position = SCNVector3(0, 0.3, -length / 2)
+        dustNode.addParticleSystem(dust)
+        root.addChildNode(dustNode)
+
+        scene.rootNode.addChildNode(root)
+        let vehicle = Vehicle(node: root, body: body, wheels: wheels,
+                              frontPivots: frontPivots, kind: kind,
+                              name: name, heading: heading)
+        vehicleDust[ObjectIdentifier(vehicle)] = dust
+        vehicles.append(vehicle)
+        return vehicle
+    }
+
+    // MARK: - Wanted targets and police
+
+    func buildWantedTargets() {
+        let outfits: [(String, UIColor, SCNVector3)] = [
+            ("المطلوب أبو سيف", UIColor(red: 0.25, green: 0.25, blue: 0.3, alpha: 1), SCNVector3(48, 0, 18)),
+            ("المطلوب سالم الخفي", UIColor(red: 0.5, green: 0.2, blue: 0.2, alpha: 1), SCNVector3(-58, 0, -28)),
+            ("المطلوب ناصر الظل", UIColor(red: 0.2, green: 0.35, blue: 0.25, alpha: 1), SCNVector3(96, 0, 96))
+        ]
+        for outfit in outfits {
+            let node = makePersonNode(shirtColor: outfit.1)
+            node.position = outfit.2
+            scene.rootNode.addChildNode(node)
+            wantedTargets.append(WantedTarget(node: node, name: outfit.0, target: outfit.2))
+        }
+    }
+
+    func makePersonNode(shirtColor: UIColor) -> SCNNode {
+        let person = SCNNode()
+        let shirt = makeMaterial(color: shirtColor)
+        for x in [Float(-0.22), Float(0.22)] {
+            let leg = makeNode(geometry: SCNCapsule(capRadius: 0.16, height: 0.95),
+                               material: Palette.pants,
+                               position: SCNVector3(x, 0.5, 0))
+            person.addChildNode(leg)
+        }
+        let torso = makeNode(geometry: SCNCapsule(capRadius: 0.42, height: 1.15),
+                             material: shirt,
+                             position: SCNVector3(0, 1.55, 0))
+        torso.scale = SCNVector3(1, 1, 0.78)
+        person.addChildNode(torso)
+        for x in [Float(-0.55), Float(0.55)] {
+            let arm = makeNode(geometry: SCNCapsule(capRadius: 0.14, height: 0.85),
+                               material: shirt,
+                               position: SCNVector3(x, 1.55, 0))
+            person.addChildNode(arm)
+        }
+        let head = makeNode(geometry: SCNSphere(radius: 0.36),
+                            material: Palette.skin,
+                            position: SCNVector3(0, 2.45, 0))
+        person.addChildNode(head)
+        let cap = makeNode(geometry: SCNCylinder(radius: 0.38, height: 0.18),
+                           material: Palette.black,
+                           position: SCNVector3(0, 2.72, 0))
+        person.addChildNode(cap)
+        return person
+    }
+
+    func buildPolice() {
+        let policeColor = makeMaterial(color: UIColor(red: 0.12, green: 0.2, blue: 0.45, alpha: 1),
+                                       roughness: 0.4, metalness: 0.25)
+        let car = addVehicle(kind: .sedan, name: "دورية", color: policeColor,
+                             at: SCNVector3(-24, 0, 58), heading: Float.pi / 2)
+        // Light bar.
+        let redBar = makeNode(geometry: SCNBox(width: 0.7, height: 0.22, length: 0.5, chamferRadius: 0.05),
+                              material: Palette.roofRed,
+                              position: SCNVector3(-0.4, 2.18, -0.25))
+        car.body.addChildNode(redBar)
+        let blueBar = makeNode(geometry: SCNBox(width: 0.7, height: 0.22, length: 0.5, chamferRadius: 0.05),
+                               material: Palette.shirt,
+                               position: SCNVector3(0.4, 2.18, -0.25))
+        car.body.addChildNode(blueBar)
+        policeVehicle = car
+        policeLightRed = redBar
+        policeLightBlue = blueBar
+    }
+
+    /// Tall glowing beacon marking the current mission objective.
+    func buildMissionBeacon() {
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = UIColor(red: 1.0, green: 0.75, blue: 0.15, alpha: 0.35)
+        material.isDoubleSided = true
+        let beacon = SCNNode(geometry: SCNCylinder(radius: 2.2, height: 26))
+        beacon.geometry?.materials = [material]
+        beacon.position = SCNVector3(0, 13, 0)
+        beacon.castsShadow = false
+        beacon.isHidden = true
+        missionBeacon = beacon
+        scene.rootNode.addChildNode(beacon)
+
+        // Shop sign on a village building.
+        addSign(at: SCNVector3(-9, 0, 62), yaw: Float.pi / 2, text: "متجر")
+        addSign(at: SCNVector3(9, 0, 60), yaw: -Float.pi / 2, text: "بنزين")
     }
 }
