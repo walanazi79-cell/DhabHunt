@@ -13,10 +13,35 @@ targets:
     sources:
       - path: DhabHunt
     preBuildScripts:
-      - name: Remove icon base64 source
+      - name: Remove icon base64 source and diagnose
         script: |
-          echo "::notice::DhabHunt prebuild script ran"
+          set +e
           rm -f "$SRCROOT/DhabHunt/Assets.xcassets/AppIcon.appiconset/icon-1024.png.b64"
+          emit() {
+            level="$1"; shift
+            while IFS= read -r line; do
+              esc=$(printf '%s' "$line" | sed 's/%/%25/g')
+              echo "::$level::$esc"
+            done
+          }
+          echo "::notice::$(xcodebuild -version | tr '\n' ' ')"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos swiftc -typecheck -sdk "$SDK" -target arm64-apple-ios16.0 "$SRCROOT"/DhabHunt/*.swift > /tmp/swiftcheck.log 2>&1
+          if [ $? -ne 0 ]; then
+            grep -m 8 -E 'error:' /tmp/swiftcheck.log | emit error
+            head -n 3 /tmp/swiftcheck.log | emit error
+          else
+            echo "::notice::swiftc typecheck passed"
+          fi
+          mkdir -p /tmp/actool-out
+          xcrun actool "$SRCROOT/DhabHunt/Assets.xcassets" --compile /tmp/actool-out --platform iphoneos --minimum-deployment-target 16.0 --app-icon AppIcon --output-partial-info-plist /tmp/actool.plist > /tmp/actool.log 2>&1
+          if [ $? -ne 0 ]; then
+            grep -m 8 -iE 'error' /tmp/actool.log | emit error
+            head -n 3 /tmp/actool.log | emit error
+          else
+            echo "::notice::actool passed"
+          fi
+          exit 0
     info:
       path: DhabHunt/Info.plist
       properties:
