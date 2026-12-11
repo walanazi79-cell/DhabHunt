@@ -388,7 +388,7 @@ final class GameController: NSObject, ObservableObject, SCNSceneRendererDelegate
         leftArm.rotation = SCNVector4(1, 0, 0, -phase * swing * 0.7)
         // Right arm holds the net forward; small counter-swing only.
         rightArm.rotation = SCNVector4(1, 0, 0, -0.85 + phase * swing * 0.25)
-        playerNode.position.y = moving ? absf(cosf(walkCycle)) * 0.09 : sinf(walkCycle) * 0.02
+        playerNode.position.y = moving ? abs(cosf(walkCycle)) * 0.09 : sinf(walkCycle) * 0.02
     }
 
     private func updateNetAnimation(dt: Float) {
@@ -477,7 +477,7 @@ final class GameController: NSObject, ObservableObject, SCNSceneRendererDelegate
             leg.rotation = SCNVector4(1, 0, 0, wiggle * sign * 0.55 * speedFactor)
         }
         dhab.tail.rotation = SCNVector4(0, 1, 0, sinf(dhab.animPhase * 0.7) * 0.28)
-        dhab.node.position.y = absf(sinf(dhab.animPhase)) * 0.05 * speedFactor
+        dhab.node.position.y = abs(sinf(dhab.animPhase)) * 0.05 * speedFactor
     }
 
     // MARK: Catching
