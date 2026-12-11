@@ -1,0 +1,48 @@
+name: DhabHunt
+options:
+  bundleIdPrefix: com.waleed
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  DhabHunt:
+    type: application
+    platform: iOS
+    sources:
+      - path: DhabHunt
+    info:
+      path: DhabHunt/Info.plist
+      properties:
+        CFBundleDisplayName: صيد الضبان
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        UIRequiresFullScreen: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.waleed.dhabhunt
+        PRODUCT_NAME: DhabHunt
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: true
+
+schemes:
+  DhabHunt:
+    build:
+      targets:
+        DhabHunt: all
+    run:
+      config: Debug
+    archive:
+      config: Release
