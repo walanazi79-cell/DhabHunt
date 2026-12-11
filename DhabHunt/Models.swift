@@ -165,3 +165,87 @@ enum Palette {
                                       roughness: 0.3, metalness: 0.7)
     static let markerOrange = makeMaterial(color: UIColor(red: 1.0, green: 0.5, blue: 0.1, alpha: 1), roughness: 0.4)
 }
+
+enum VehicleKind {
+    case sedan
+    case suv
+    case pickup
+}
+
+/// A drivable (or traffic) car. Model faces +Z.
+final class Vehicle {
+    let node: SCNNode
+    let body: SCNNode
+    let wheels: [SCNNode]
+    let frontPivots: [SCNNode]
+    let kind: VehicleKind
+    let name: String
+    let topSpeed: Float
+    let enginePower: Float
+    let grip: Float
+
+    var heading: Float
+    var speed: Float = 0
+    var velocity = SCNVector3(0, 0, 0)
+    var steerAngle: Float = 0
+    var wheelSpin: Float = 0
+    var isTraffic = false
+    var trafficLane: Float = 0
+    var trafficDirection: Float = 1
+
+    init(node: SCNNode, body: SCNNode, wheels: [SCNNode], frontPivots: [SCNNode],
+         kind: VehicleKind, name: String, heading: Float) {
+        self.node = node
+        self.body = body
+        self.wheels = wheels
+        self.frontPivots = frontPivots
+        self.kind = kind
+        self.name = name
+        self.heading = heading
+        switch kind {
+        case .sedan:
+            topSpeed = 42
+            enginePower = 15
+            grip = 9.5
+        case .suv:
+            topSpeed = 36
+            enginePower = 13
+            grip = 8.0
+        case .pickup:
+            topSpeed = 34
+            enginePower = 12
+            grip = 7.6
+        }
+    }
+}
+
+/// Fictional wanted character for missions. Model faces +Z.
+final class WantedTarget {
+    let node: SCNNode
+    let name: String
+    var target: SCNVector3
+    var wanderTimer: Float = 0
+    var health = 2
+    var animPhase: Float = 0
+    var isDown = false
+
+    init(node: SCNNode, name: String, target: SCNVector3) {
+        self.node = node
+        self.name = name
+        self.target = target
+    }
+}
+
+enum WeaponKind: Int, CaseIterable {
+    case net
+    case rifle
+    case sniper
+
+    var displayName: String {
+        switch self {
+        case .net: return "شبكة"
+        case .rifle: return "بندقية"
+        case .sniper: return "قناصة"
+        }
+    }
+}
