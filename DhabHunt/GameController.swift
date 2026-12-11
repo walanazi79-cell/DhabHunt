@@ -611,7 +611,8 @@ final class GameController: NSObject, ObservableObject, SCNSceneRendererDelegate
                 position.z + direction.z * speed * dt
             )
             let heading = atan2f(direction.x, direction.z)
-            let current = dhab.node.rotation.w * (dhab.node.rotation.y < 0 ? -1 : 1)
+            let sign: Float = dhab.node.rotation.y < 0 ? -1 : 1
+            let current: Float = dhab.node.rotation.w * sign
             let smoothed = lerpAngle(from: current, to: heading, factor: min(1, dt * 6))
             dhab.node.rotation = SCNVector4(0, 1, 0, smoothed)
             animateDhab(dhab, dt: dt, speedFactor: dhab.isFleeing ? 2.3 : 1)
@@ -805,7 +806,7 @@ final class GameController: NSObject, ObservableObject, SCNSceneRendererDelegate
     /// always world +Y, so the horizon can never tilt or roll.
     private func updateCamera(dt: Float, snap: Bool) {
         let pitch = min(max(cameraPitch, 0.16), 0.95)
-        let speedFactor = activeVehicle.map { min(abs($0.speed) / 42, 1) } ?? 0
+        let speedFactor: Float = activeVehicle.map { min(abs($0.speed) / 42, 1) } ?? 0
         let distance: Float = activeVehicle == nil ? 12.5 : 13.5 + speedFactor * 4.5
         cameraNode.camera?.fieldOfView = CGFloat(60 + speedFactor * 9)
         let horizontal = cosf(pitch) * distance
@@ -1023,7 +1024,9 @@ extension GameController {
         var drag: Float = onRoad ? 0.22 : 0.85
         if inDunes { drag += 0.9 }
         car.speed -= car.speed * drag * dt * 0.35
-        car.speed -= (car.speed > 0 ? 1 : -1) * min(abs(car.speed), dt * (onRoad ? 0.7 : 2.4))
+        let speedSign: Float = car.speed > 0 ? 1 : -1
+        let rollingRate: Float = onRoad ? 0.7 : 2.4
+        car.speed -= speedSign * min(abs(car.speed), dt * rollingRate)
         car.speed = min(max(car.speed, -11), car.topSpeed)
 
         // Bicycle-model yaw with grip; handbrake / sand allow drift.
@@ -1076,15 +1079,19 @@ extension GameController {
         playerNode.position = newPos
 
         // Body roll / pitch and off-road shake.
-        let rollTarget = -car.steerAngle * min(speedAbs / 22, 1) * 0.16
-        let pitchTarget = (throttle > 0 ? -0.025 : 0) + (brake > 0 && car.speed > 1 ? 0.04 : 0)
-        car.body.rotation = SCNVector4(
-            car.body.rotation.x + (pitchTarget - car.body.rotation.x) * min(1, dt * 5),
-            0,
-            car.body.rotation.z + (rollTarget - car.body.rotation.z) * min(1, dt * 5),
-            1
-        )
-        car.body.position.y = onRoad ? 0 : sinf(elapsed * 22) * 0.035 * min(speedAbs / 14, 1)
+        let rollSpeedFactor: Float = min(speedAbs / 22, 1)
+        let rollTarget: Float = -car.steerAngle * rollSpeedFactor * 0.16
+        var pitchTarget: Float = 0
+        if throttle > 0 { pitchTarget -= 0.025 }
+        if brake > 0 && car.speed > 1 { pitchTarget += 0.04 }
+        let bodyBlend: Float = min(1, dt * 5)
+        let currentPitch: Float = car.body.eulerAngles.x
+        let currentRoll: Float = car.body.eulerAngles.z
+        let newPitch: Float = currentPitch + (pitchTarget - currentPitch) * bodyBlend
+        let newRoll: Float = currentRoll + (rollTarget - currentRoll) * bodyBlend
+        car.body.eulerAngles = SCNVector3(newPitch, 0, newRoll)
+        let shakeFactor: Float = min(speedAbs / 14, 1)
+        car.body.position.y = onRoad ? 0 : sinf(elapsed * 22) * 0.035 * shakeFactor
         if !onRoad && speedAbs > 16 {
             cameraShake = max(cameraShake, 0.05)
         }
